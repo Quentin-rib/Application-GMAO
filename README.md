@@ -32,8 +32,10 @@ Ouvrez l'application une fois avec du réseau : ensuite elle fonctionne hors lig
 - Chaque appareil a ses propres données. Pour passer d'un appareil à l'autre ou garder une copie :
   **Réglages → Télécharger une sauvegarde**, puis **Restaurer une sauvegarde** sur l'autre appareil.
 - Faites une sauvegarde régulièrement : vider les données du navigateur efface l'application.
-- Pour importer vos hôtels : **Réglages → Charger le fichier Excel** (« Donnée équipement Complet »).
-  Seules les feuilles et colonnes visibles sont lues. Le fichier n'est **pas** dans ce dépôt.
+- Pour ajouter un hôtel : **Réglages → Importer un hôtel depuis Excel** (ou le menu des hôtels en haut).
+  Le fichier doit avoir les mêmes colonnes que l'export de l'application : feuilles EQUIPMENT et PREVENTIF
+  au minimum, et si possible Locaux, Équipements et Exemplaires. Vous choisissez le nom de l'hôtel.
+  Seules les feuilles et colonnes visibles sont lues. Aucun fichier Excel n'est dans ce dépôt.
 
 ## Confidentialité
 

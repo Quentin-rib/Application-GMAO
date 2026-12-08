@@ -1,5 +1,5 @@
 /* GMAO – fonctionnement hors ligne. Changez VERSION à chaque mise à jour de index.html. */
-const VERSION = 'gmao-2026-12-08';
+const VERSION = 'gmao-2026-12-08b';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'lib/jspdf.umd.min.js', 'lib/xlsx.full.min.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
