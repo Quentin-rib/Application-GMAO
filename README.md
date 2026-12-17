@@ -33,9 +33,10 @@ Ouvrez l'application une fois avec du réseau : ensuite elle fonctionne hors lig
   **Réglages → Télécharger une sauvegarde**, puis **Restaurer une sauvegarde** sur l'autre appareil.
 - Faites une sauvegarde régulièrement : vider les données du navigateur efface l'application.
 - Pour ajouter un hôtel : **Réglages → Importer un hôtel depuis Excel** (ou le menu des hôtels en haut).
-  Le fichier doit avoir les mêmes colonnes que l'export de l'application : feuilles EQUIPMENT et PREVENTIF
-  au minimum, et si possible Locaux, Équipements et Exemplaires. Vous choisissez le nom de l'hôtel.
-  Seules les feuilles et colonnes visibles sont lues. Aucun fichier Excel n'est dans ce dépôt.
+  Le format utilisé, à l'import comme à l'export, est celui de GMAO_ADT2 : feuilles Locaux, Équipements,
+  Exemplaires, Préventifs, Bons, Tâches, Demandes, Notes, Inventaire, Fournisseurs, Commandes, Équipe.
+  Vous choisissez le nom de l'hôtel. Les feuilles et colonnes masquées sont ignorées.
+  Aucun fichier Excel n'est dans ce dépôt.
 
 ## Confidentialité
 
