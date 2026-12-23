@@ -249,7 +249,9 @@ const FREQ={jour:['Chaque jour','jours'],semaine:['Chaque semaine','semaines'],m
 const JOURS=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
 const freqTxt0=p=>(+p.freqN||1)===1?FREQ[p.freqU]?.[0]:`Tous les ${p.freqN} ${FREQ[p.freqU]?.[1]}`;
 const freqTxt=p=>freqTxt0(p)+(parseWeeks(p.semaines).length&&parseWeeks(p.semaines).length<52?' ('+weeksTxt(p)+')':'');
-const etLabel=e=>e==0?'Sous-sol':e==0.5?'Rez-de-chaussée':e==0.75?'Mezzanine':e==1?'Étage 1':e==99?'Toit':e==100?'Extérieur':'Étage '+e;
+const etDef=e=>e==0?'Sous-sol':e==0.5?'Rez-de-chaussée':e==0.75?'Mezzanine':e==1?'Étage 1':e==99?'Toit':e==100?'Extérieur':'Étage '+e;
+const etCfg=()=>{try{const c=HOT()?.etages;return Array.isArray(c)&&c.length?c:null}catch(x){return null}};
+const etLabel=e=>{const c=etCfg();const f=c&&c.find(x=>+x.v===+e);return f&&String(f.nom||'').trim()?f.nom:etDef(e)};
 const etShort=e=>e==0?'SS':e==0.5?'RDC':e==0.75?'Mezz.':e==1?'É1':e==99?'Toit':e==100?'Ext.':'É'+e;
 
 const PER=new Set(['locaux','equipements','fournisseurs','pieces','preventifs','bons','demandes','notes','instances']);
@@ -362,7 +364,7 @@ const cibleOpts=()=>[{g:'Locaux',o:sortedLocaux().map(l=>['l:'+l.id,l.nom])},{g:
 const equipeOpts=()=>V('equipe').sort(byName).map(m=>[m.id,m.nom+(m.poste?' – '+m.poste:'')]);
 const fournOpts=()=>V('fournisseurs').sort(byName).map(f=>[f.id,f.nom]);
 const zonesList=()=>[...new Set([...V('pieces').flatMap(p=>(p.stocks||[]).map(s=>s.zone)),...V('locaux').filter(l=>['mecanique','stockage'].includes(l.type)).map(l=>l.nom)])].filter(Boolean).sort();
-const etagesOpts=()=>{const u=V('locaux').map(l=>+l.etage).filter(e=>e<99);const mx=Math.max(12,...u.map(e=>Math.ceil(e)+2));const s=new Set([0,0.5,0.75,...Array.from({length:mx},(_,i)=>i+1),99,100,...V('locaux').map(l=>+l.etage)]);return [...s].sort((a,b)=>a-b).map(e=>[e,etLabel(e)])};
+const etagesOpts=()=>{const c=etCfg();const s=new Set([...(c?c.map(x=>+x.v):[0,0.5,0.75,1,2,3,4,5,6,7,8,99,100]),...V('locaux').map(l=>+l.etage).filter(e=>!isNaN(e))]);return [...s].sort((a,b)=>a-b).map(e=>[e,etLabel(e)])};
 
 /* ---------- rendu ---------- */
 let rq=0;
@@ -551,7 +553,7 @@ VIEWS.locaux=()=>{const q=UI.q.toLowerCase();const ls=sortedLocaux().filter(l=>(
  const ob={};V('bons').filter(OPEN).forEach(b=>{if(b.cibleType==='local')ob[b.cibleId]=(ob[b.cibleId]||0)+1});
  const eqc={};V('equipements').forEach(e=>(e.localIds||[]).forEach(i=>eqc[i]=(eqc[i]||0)+1));
  const fl={};ls.forEach(l=>(fl[l.etage]=fl[l.etage]||[]).push(l));
- return `<header class="ph"><div><h1>Locaux</h1><p class="sm mute" style="margin:4px 0 0">${V('locaux').length} espaces, ${V('locaux').filter(l=>l.type==='chambre').length} chambres</p></div><div class="ph-act">${selBtn()}<button class="btn pri" data-act="newLocal">Ajouter un local</button></div></header>
+ return `<header class="ph"><div><h1>Locaux</h1><p class="sm mute" style="margin:4px 0 0">${V('locaux').length} espaces, ${V('locaux').filter(l=>l.type==='chambre').length} chambres</p></div><div class="ph-act">${selBtn()}<button class="btn" data-act="etages">Étages</button><button class="btn pri" data-act="newLocal">Ajouter un local</button></div></header>
  <div class="tabs">${[['','Tous'],...Object.entries(TYPES)].filter(([k])=>!k||V('locaux').some(l=>l.type===k)).map(([k,l])=>`<button class="tab ${UI.lt===k?'on':''}" data-act="lt" data-v="${k}">${l}</button>`).join('')}</div>
  <input class="search" id="q-loc" data-inp="q" value="${esc(UI.q)}" placeholder="Rechercher (ex. 412)" type="search">
  ${Object.keys(fl).sort((a,b)=>a-b).map(e=>`<div class="flh">${etLabel(+e)}<span class="sm mute">${fl[e].length}</span></div><div class="cards">${fl[e].map(l=>`<button class="lc" data-go="local-${l.id}"><b>${l.type==='chambre'?`<i class="dot st-${l.statut||'libre'}"></i>`:''}${esc(l.nom)}</b><span class="sm mute">${esc(TYPES[l.type]||'')}${eqc[l.id]?' · '+eqc[l.id]+' équip.':''}</span>${ob[l.id]?`<span class="badge ko" style="align-self:flex-start">${ob[l.id]} bon${ob[l.id]>1?'s':''} ouvert${ob[l.id]>1?'s':''}</span>`:''}</button>`).join('')}</div>`).join('')||empty('Aucun local trouvé.')}`};
@@ -765,6 +767,7 @@ const ACT={
  importH:d=>importHotels([d.v]),
  importAll:()=>{const l=fileCodes();confirmModal(`Importer ${l.length} hôtels ?`,'Tous les hôtels du fichier pas encore importés seront créés ('+l.join(', ')+'). Cela peut prendre plusieurs minutes : gardez la page ouverte.','Importer',()=>importHotels(l))},
  releve:d=>releveForm({localId:d.loc||'',equipementId:d.eq||''}),
+ etages:()=>etagesModal(),
  renameHotel:()=>formModal({title:"Nom de l'hôtel",obj:{nom:HOT()?.nom||''},fields:[{k:'nom',label:'Nom',req:1}],onSave:o=>save('config',{...cp(HOT()||{}),id:H,nom:o.nom})}),
  genWeek:()=>{const wkEnd=addDays(monday(today()),6);const l=V('preventifs').filter(p=>p.actif!==false&&p.prochaine&&p.prochaine<=wkEnd);confirmModal(`Générer ${l.length} bons ?`,'Un bon sera créé pour chaque préventif prévu cette semaine ou en retard.','Générer',()=>{l.forEach(p=>genPrev(p,true));toast(l.length+' bons créés');go('bons')})},
  pf:d=>{UI.pf=d.v;UI.pl=80;render(true)},pc:d=>{UI.pc=d.v;UI.pl=80;render(true)},pmore:()=>{UI.pl=(UI.pl||80)+80;render(true)}
@@ -804,6 +807,7 @@ async function exportXlsx(all){
   const ln=i=>S.locaux[i]?.nom||'',en=i=>S.equipements[i]?.nom||'',fn=i=>S.fournisseurs[i]?.nom||'',eqs=of('equipements'),bons=of('bons'),notes=of('notes');
   const hcode=/^\d{3}$/.test(h.nom||'')?h.nom:(h.code||'');const slug=x=>String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'');const lcode=l=>l.code||(hcode?hcode+'-':'')+slug(l.nom);
   add('Locaux',['Nom','Type','Étage','Statut','Murs','Plafond','Portes','Sol','Notes','Nb équipements'],of('locaux').sort((a,b)=>(a.etage-b.etage)||byName(a,b)).map(l=>P([l.nom,l.typeLabel||TYPES[l.type]||l.type||'',etLabel(l.etage),l.type==='chambre'?STAT[l.statut||'libre']:'',l.murs||'',l.plafond||'',l.portes||'',l.sol||'',l.notes||'',eqs.filter(e=>(e.localIds||[]).includes(l.id)).length])));
+  if(Array.isArray(h.etages)&&h.etages.length)add('Étages',['Niveau','Nom'],h.etages.map(x=>P([x.v,x.nom])));
   add('Équipements',['N° équipement','Nom','Quantité','Groupe','Division','Sous-division','Marque','Modèle','Description','Installé le','Fournisseur','Sous-traitant','Fait partie de','Nb emplacements','Emplacements','Manuel','Énergie'],eqs.sort(byName).map(e=>P([e.code||'',e.nom===e.code?'':e.nom,e.quantite??'',e.groupe||'',e.categorie||'',e.sousDivision||'',e.marque||'',e.modele||'',e.description||'',e.dateInstall||'',fn(e.fournisseurId),fn(e.sousTraitantId),en(e.parentId),(e.localIds||[]).length,T([...(e.localIds||[]).map(ln),...(e.locTexte||[])].join(', ')),e.manuel?.nom||'',e.energie||''])));
   const exr=[];eqs.sort(byName).forEach(e=>(e.localIds||[]).map(i=>S.locaux[i]).filter(Boolean).sort((a,b)=>(a.etage-b.etage)||byName(a,b)).forEach(l=>{const i=instOf(e.id,l.id);const ns=notes.filter(n=>n.equipementId===e.id&&n.localId===l.id);exr.push(P([e.code||'',e.nom,l.nom,etLabel(l.etage),i?.marque||e.marque||'',i?.modele||e.modele||'',i?.numeroSerie||'',i?.dateInstall||e.dateInstall||'',ETATS[i?.etat]||'',i?.particularites||'',T(ns.map(n=>n.texte).join(' | ')),phCell(i?.photo),i?'Oui':'Non',i?.majLe||'',i?.majPar||'']))}));
   add('Exemplaires',['N° équipement','Équipement','Local','Étage','Marque','Modèle','N° de série','Installé le','État','Particularités','Notes','Photo','Modifié sur place','Mis à jour le','Par'],exr);
@@ -826,6 +830,20 @@ async function exportXlsx(all){
  const fname=('GMAO '+(all?'tous les hôtels':(hs[0].nom||'hôtel'))+' '+today()).replace(/[\\/:*?"<>|]/g,'-')+'.xlsx';
  try{await dl.save({filename:fname,data:new Blob([buf])});toast('Fichier Excel prêt')}catch(e){if(e?.code!=='declined')toast('Export impossible ('+(e?.code||e?.message||'erreur')+')')}}
 
+function etagesModal(){let L=etagesOpts().map(([v])=>({v:+v,nom:etLabel(v)}));
+ const cnt=v=>V('locaux').filter(l=>+l.etage===+v).length;
+ const draw=()=>{L.sort((a,b)=>a.v-b.v);openModal(`<form id="etf"><h2>Étages de ${esc(HOT()?.nom||'l’hôtel')}</h2><p class="sm mute" style="margin-top:0">Renommez un étage en changeant son nom. Un étage qui contient des locaux ne peut pas être supprimé : déplacez d’abord ses locaux.</p>
+ ${L.slice().reverse().map(x=>{const n=cnt(x.v);return `<div class="row" style="cursor:default;gap:8px"><input data-v="${x.v}" class="etn" value="${esc(x.nom)}" style="flex:1" aria-label="Nom de l'étage"><span class="sm mute" style="min-width:64px;text-align:right">${n} local${n>1?'aux':''}</span><button type="button" class="btn sm ghost danger" data-del="${x.v}" ${n?'disabled title="Contient des locaux"':''}>Supprimer</button></div>`}).join('')}
+ <div class="card" style="padding:12px;margin-top:12px"><b>Ajouter un étage</b><label class="fld"><span class="sm">Nom</span><input id="etnew" placeholder="ex. Étage 9, Penthouse, Sous-sol 2"></label><label class="fld" style="margin:0"><span class="sm">Position</span><select id="etpos"><option value="top">Tout en haut (sous le toit)</option>${L.slice().reverse().map(x=>`<option value="${x.v}">Juste au-dessus de : ${esc(x.nom)}</option>`).join('')}<option value="bottom">Tout en bas</option></select></label><div class="mbtns" style="margin-top:8px"><span class="sp"></span><button type="button" class="btn sm" id="etadd">Ajouter</button></div></div>
+ <div class="mbtns"><span class="sp"></span><button type="button" class="btn ghost" data-act="closeModal">Annuler</button><button class="btn pri">Enregistrer</button></div></form>`);
+  const keep=()=>document.querySelectorAll('#etf .etn').forEach(i=>{const x=L.find(y=>y.v===+i.dataset.v);if(x)x.nom=i.value});
+  document.querySelectorAll('#etf [data-del]').forEach(b=>b.onclick=()=>{keep();L=L.filter(x=>x.v!==+b.dataset.del);draw()});
+  $('#etadd').onclick=()=>{keep();const nom=$('#etnew').value.trim();if(!nom){toast('Donnez un nom à l’étage');return}const pos=$('#etpos').value;const vs=L.map(x=>x.v).sort((a,b)=>a-b);let v;
+   if(pos==='bottom')v=(vs[0]??1)-1;else if(pos==='top'){const below=vs.filter(x=>x<99);const t=below.length?below[below.length-1]:0;v=Math.floor(t)+1;if(v>=99)v=(t+99)/2}else{const a=+pos;const nx=vs.find(x=>x>a);v=nx===undefined?a+1:(Number.isInteger(a)&&a+1<nx?a+1:(a+nx)/2)}
+   v=Math.round(v*1e4)/1e4;if(L.some(x=>x.v===v)){toast('Impossible de placer l’étage ici');return}L.push({v,nom});draw()};
+  $('#etf').onsubmit=e=>{e.preventDefault();keep();if(L.some(x=>!String(x.nom).trim())){toast('Chaque étage doit avoir un nom');return}const used=V('locaux').map(l=>+l.etage);used.forEach(u=>{if(!L.some(x=>x.v===u))L.push({v:u,nom:etDef(u)})});
+   save('config',{...cp(HOT()||{}),id:H,etages:L.sort((a,b)=>a.v-b.v).map(x=>({v:x.v,nom:String(x.nom).trim()}))});closeModal();toast('Étages enregistrés')}};
+ draw()}
 function delLocaux(ids,single){ids=ids.filter(i=>S.locaux[i]);if(!ids.length)return;const set=new Set(ids);
  const eqs=V('equipements').filter(e=>(e.localIds||[]).some(i=>set.has(i)));const ins=V('instances').filter(x=>set.has(x.localId));const ob=V('bons').filter(b=>OPEN(b)&&b.cibleType==='local'&&set.has(b.cibleId));
  const t=single?`Supprimer « ${S.locaux[ids[0]].nom} » ?`:`Supprimer ${ids.length} ${ids.length>1?'locaux':'local'} ?`;
@@ -889,20 +907,21 @@ function parseImport(X,wb){const norm=v=>String(v==null?'':v).normalize('NFD').r
  extra('Exemplaires',(t,r,k)=>{const g=n=>{const j=t.ix(n);return j<0?'':r[j]};if(norm(g('Modifié sur place'))!=='oui')return;const v={code:cl(g('N° équipement')),local:cl(g('Local')),marque:cl(g('Marque')),modele:cl(g('Modèle')),serie:cl(g('N° de série')),installe:dt(g('Installé le')),etat:etatK(g('État')),part:cl(g('Particularités')),maj:dt(g('Mis à jour le')),par:cl(g('Par'))};if(v.code&&v.local)add(k,G1=>G1.X.I.push(v))});
  return Object.entries(G).filter(([k,v])=>v.E.length||v.P.length).sort((a,b)=>a[0].localeCompare(b[0],'fr',{numeric:true})).map(([key,data])=>({key,data}))}
 function parseApp(X,wb,fname){const norm=v=>String(v==null?'':v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();const sheets={};
- ['Locaux','Équipements','Exemplaires','Préventifs','Bons','Tâches','Demandes','Notes','Inventaire','Fournisseurs','Commandes','Équipe'].forEach(n=>{const nm=wb.SheetNames.find(x=>norm(x)===norm(n));if(!nm)return;const i=wb.SheetNames.indexOf(nm);if(wb.Workbook&&wb.Workbook.Sheets&&wb.Workbook.Sheets[i]&&wb.Workbook.Sheets[i].Hidden)return;const ws=wb.Sheets[nm];const cols=ws['!cols']||[];const rows=X.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:false});const head=(rows[0]||[]).map((h,j)=>cols[j]&&cols[j].hidden?null:(h==null?null:String(h).trim()));sheets[n]=rows.slice(1).filter(r=>r.some(v=>v!=null&&String(v).trim()!=='')).map(r=>{const o={};head.forEach((h,j)=>{if(h)o[h]=r[j]});return o})});
+ ['Locaux','Étages','Équipements','Exemplaires','Préventifs','Bons','Tâches','Demandes','Notes','Inventaire','Fournisseurs','Commandes','Équipe'].forEach(n=>{const nm=wb.SheetNames.find(x=>norm(x)===norm(n));if(!nm)return;const i=wb.SheetNames.indexOf(nm);if(wb.Workbook&&wb.Workbook.Sheets&&wb.Workbook.Sheets[i]&&wb.Workbook.Sheets[i].Hidden)return;const ws=wb.Sheets[nm];const cols=ws['!cols']||[];const rows=X.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:false});const head=(rows[0]||[]).map((h,j)=>cols[j]&&cols[j].hidden?null:(h==null?null:String(h).trim()));sheets[n]=rows.slice(1).filter(r=>r.some(v=>v!=null&&String(v).trim()!=='')).map(r=>{const o={};head.forEach((h,j)=>{if(h)o[h]=r[j]});return o})});
  const anyH=Object.values(sheets).some(rs=>rs.some(o=>o['Hôtel']!=null&&String(o['Hôtel']).trim()!==''));
  if(!anyH)return [{key:fname,data:{app:true,sheets}}];
  const G={};Object.entries(sheets).forEach(([n,rs])=>rs.forEach(o=>{const k=o['Hôtel']!=null&&String(o['Hôtel']).trim()?String(o['Hôtel']).trim():'*';(G[k]=G[k]||{});(G[k][n]=G[k][n]||[]).push(o)}));
  const shared=G['*']||{};delete G['*'];
  return Object.keys(G).sort((a,b)=>a.localeCompare(b,'fr',{numeric:true})).map(k=>({key:k,data:{app:true,sheets:{...shared,...G[k]}}}))}
 function buildFromApp(key,opt){const d=opt.data.sheets,hidL=opt.hid,T=today(),out=[];const put=(c,o)=>{o.id=o.id||uid();if(PER.has(c))o.hotelId=hidL;out.push([c,o]);return o};
- put('config',{id:hidL,nom:opt.nom||key,code:/^\d{3}$/.test(key)?key:'',creeLe:T,dataVersion:3,rdc:true,source:opt.source||''});
+ const CFG=put('config',{id:hidL,nom:opt.nom||key,code:/^\d{3}$/.test(key)?key:'',creeLe:T,dataVersion:3,rdc:true,source:opt.source||''});
  const nrm=v=>String(v==null?'':v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
  const sv=v=>v==null?'':String(v).replace(/_x000D_/g,'').replace(/\r/g,'').trim();
  const dt=v=>{if(typeof v==='number')return new Date(Date.UTC(1899,11,30)+v*864e5).toISOString().slice(0,10);const x=sv(v);return /^\d{2}[-/]\d{2}[-/]\d{4}$/.test(x)?x.slice(6)+'-'+x.slice(3,5)+'-'+x.slice(0,2):x};
  const num=v=>{if(typeof v==='number')return v;const m=sv(v).match(/-?\d+(?:[.,]\d+)?/);return m?+m[0].replace(',','.'):''};
  const typeOf=l=>{const n=nrm(l);if(!n)return 'commun';if(/chambre|room/.test(n))return 'chambre';if(/conf|reunion|meeting/.test(n))return 'reunion';if(/mecan/.test(n))return 'mecanique';if(/entrepos|menager|buanderie|atelier/.test(n))return 'stockage';if(/exter|toit|stationn|terrasse/.test(n))return 'exterieur';if(/ascenseur/.test(n))return 'ascenseur';const f=Object.entries(TYPES).find(([k,v])=>nrm(v)===n);return f?f[0]:'commun'};
- const etOf=v=>{if(typeof v==='number')return v;const n=nrm(v);if(!n)return 0.5;if(n.startsWith('sous'))return 0;if(n.startsWith('rez'))return 0.5;if(n.startsWith('mezz'))return 0.75;if(n.startsWith('toit'))return 99;if(n.startsWith('ext'))return 100;const m=n.match(/(\d+)/);return m?+m[1]:0.5};
+ const ETS={};(d['Étages']||[]).forEach(r=>{const v=+r['Niveau'];const nm=sv(r['Nom']);if(!isNaN(v)&&nm&&String(r['Niveau']).trim()!=='')ETS[nrm(nm)]={v,nom:nm}});
+ const etOf=v=>{if(typeof v==='number')return v;const n=nrm(v);if(!n)return 0.5;if(ETS[n])return ETS[n].v;if(/^sous[- ]?sol( 1)?$/.test(n))return 0;if(n.startsWith('rez'))return 0.5;if(n.startsWith('mezz'))return 0.75;if(n.startsWith('toit'))return 99;if(n.startsWith('ext'))return 100;const m=n.match(/^(?:etage|niveau|floor)?\s*(\d+)\s*(?:e|er|eme)?(?:\s*etage)?$/);if(m)return +m[1];const lab=sv(v);if(!ETX[n]){ETX[n]={v:50+Object.keys(ETX).length,nom:lab}}return ETX[n].v};const ETX={};
  const statOf=v=>{const n=nrm(v);const f=Object.entries(STAT).find(([k,x])=>nrm(x)===n||k===n);return f?f[0]:''};
  const byNom={};
  (d.Locaux||[]).forEach(r=>{let nom=sv(r['Nom']);if(!nom)return;if(byNom[nrm(nom)])nom+=' (2)';const tl=sv(r['Type']);const type=typeOf(tl);const l=put('locaux',{nom,type,typeLabel:tl&&tl!==TYPES[type]?tl:'',etage:etOf(r['Étage']),statut:type==='chambre'?(statOf(r['Statut'])||'libre'):'',murs:sv(r['Murs']),plafond:sv(r['Plafond']),portes:sv(r['Portes']),sol:sv(r['Sol']),notes:sv(r['Notes'])});byNom[nrm(nom)]=l});
@@ -942,6 +961,7 @@ function buildFromApp(key,opt){const d=opt.data.sheets,hidL=opt.hid,T=today(),ou
  const URGK=v=>{const n=nrm(v);return n.startsWith('h')?'haute':n.startsWith('b')?'basse':'normale'};
  (d.Demandes||[]).forEach(r=>{const t=sv(r['Problème']);if(!t)return;const st=nrm(r['Statut']);const b=bonByNum[sv(r['Bon'])];const dm=put('demandes',{titre:t,localId:byNom[nrm(r['Lieu'])]?.id||'',categorie:sv(r['Catégorie']),urgence:URGK(r['Urgence']),description:sv(r['Détails']),auteur:sv(r['Auteur']),statut:b||st.startsWith('bon')?'convertie':st.startsWith('rej')?'rejetee':'nouvelle',creeLe:dt(r['Date'])||T,bonId:b?b.id:''});if(b)b.demandeId=dm.id});
  (d.Notes||[]).forEach(r=>{const tx=sv(r['Note']);if(!tx)return;const e=eqOf(r['N° équipement'],r['Équipement']);if(!e)return;const ln0=nrm(r['Local']);put('notes',{equipementId:e.id,localId:ln0&&!ln0.startsWith('tous')?(byNom[ln0]?.id||''):'',type:nrm(r['Type']).startsWith('obs')?'observation':'particularite',texte:tx,date:dt(r['Date'])||T,auteur:sv(r['Auteur'])})});
+ if(Object.keys(ETS).length){const L=Object.values(ETS);out.filter(x=>x[0]==='locaux').forEach(x=>{const e=+x[1].etage;if(!L.some(y=>y.v===e))L.push({v:e,nom:Object.values(ETX).find(y=>y.v===e)?.nom||etDef(e)})});CFG.etages=L.sort((a,c)=>a.v-c.v)}else if(Object.keys(ETX).length){const used=new Set(out.filter(x=>x[0]==='locaux').map(x=>+x[1].etage));const base=[0,0.5,0.75,1,2,3,4,5,6,7,8,99,100,...used];CFG.etages=[...new Set(base)].sort((a,c)=>a-c).map(v=>{const f=Object.values(ETX).find(x=>x.v===v);return {v,nom:f?f.nom:etDef(v)}})}
  return out}
 async function importExcel(){const f=await pickFile('.xlsx,.xlsm,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');if(!f)return;toast('Lecture du fichier Excel…');let groups;
  try{const X=await loadXLSX();const wb=X.read(new Uint8Array(await f.arrayBuffer()),{type:'array',cellStyles:true});const nz=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();const isApp=wb.SheetNames.some(n=>['locaux','equipements','preventifs'].includes(nz(n)));groups=isApp?parseApp(X,wb,f.name.replace(/\.[^.]+$/,'')):parseImport(X,wb)}catch(e){toast('Lecture impossible ('+(e.message||'erreur')+')');return}
