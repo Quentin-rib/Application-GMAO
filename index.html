@@ -382,7 +382,7 @@ function shell(on){
  $('#mbrand').textContent='GMAO · '+hn;
  $('#bnav').innerHTML=on?[['accueil','Accueil'],['bons','Bons'],['calendrier','Calendrier'],['locaux','Locaux'],['plus','Plus']].map(([k,l])=>`<button class="${cur===k||(k==='plus'&&!['accueil','bons','calendrier','locaux'].includes(cur))?'on':''}" data-go="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${ICO[k]}"/></svg>${l}</button>`).join(''):'';
  $('#fab').hidden=!on;
- const hs=hotels(),hsel=$('#hsel');const [rr0,rid0]=route();hsel.hidden=!hs.length||!!seeding;hsel.innerHTML=hs.map(h=>`<option value="${esc(h.id)}" ${h.id===H&&rr0!=='import'?'selected':''}>${esc(h.nom||'Hôtel')}</option>`).join('')+'<option value="__xls">+ Importer un hôtel depuis Excel…</option><option value="__new">+ Nouvel hôtel (gabarit 002)…</option>';
+ const hs=hotels(),hsel=$('#hsel');const [rr0,rid0]=route();hsel.hidden=!hs.length||!!seeding;hsel.innerHTML=hs.map(h=>`<option value="${esc(h.id)}" ${h.id===H&&rr0!=='import'?'selected':''}>${esc(h.nom||'Hôtel')}</option>`).join('');
  const sel=$('#me');sel.innerHTML='<option value="">— choisir —</option>'+optList(equipeOpts().map(o=>[o[0],ename(o[0])]),me);sel.parentElement.querySelectorAll('label,select').forEach(x=>x.hidden=!on);
  setSync();
 }
