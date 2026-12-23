@@ -362,7 +362,7 @@ const cibleOpts=()=>[{g:'Locaux',o:sortedLocaux().map(l=>['l:'+l.id,l.nom])},{g:
 const equipeOpts=()=>V('equipe').sort(byName).map(m=>[m.id,m.nom+(m.poste?' – '+m.poste:'')]);
 const fournOpts=()=>V('fournisseurs').sort(byName).map(f=>[f.id,f.nom]);
 const zonesList=()=>[...new Set([...V('pieces').flatMap(p=>(p.stocks||[]).map(s=>s.zone)),...V('locaux').filter(l=>['mecanique','stockage'].includes(l.type)).map(l=>l.nom)])].filter(Boolean).sort();
-const etagesOpts=()=>{const s=new Set([0,0.5,0.75,1,2,3,4,5,6,7,8,99,100,...V('locaux').map(l=>+l.etage)]);return [...s].sort((a,b)=>a-b).map(e=>[e,etLabel(e)])};
+const etagesOpts=()=>{const u=V('locaux').map(l=>+l.etage).filter(e=>e<99);const mx=Math.max(12,...u.map(e=>Math.ceil(e)+2));const s=new Set([0,0.5,0.75,...Array.from({length:mx},(_,i)=>i+1),99,100,...V('locaux').map(l=>+l.etage)]);return [...s].sort((a,b)=>a-b).map(e=>[e,etLabel(e)])};
 
 /* ---------- rendu ---------- */
 let rq=0;
