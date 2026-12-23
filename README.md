@@ -26,22 +26,46 @@ Elle fonctionne **sans Claude et sans réseau** : tout est enregistré dans le n
 
 Ouvrez l'application une fois avec du réseau : ensuite elle fonctionne hors ligne.
 
-## Vos données
+## Vos données (partagées avec Firebase)
 
-- Les données restent **sur l'appareil**, dans le navigateur. Rien n'est envoyé sur Internet.
-- Chaque appareil a ses propres données. Pour passer d'un appareil à l'autre ou garder une copie :
-  **Réglages → Télécharger une sauvegarde**, puis **Restaurer une sauvegarde** sur l'autre appareil.
-- Faites une sauvegarde régulièrement : vider les données du navigateur efface l'application.
-- Pour ajouter un hôtel : **Réglages → Importer un hôtel depuis Excel** (ou le menu des hôtels en haut).
-  Le format utilisé, à l'import comme à l'export, est celui de GMAO_ADT2 : feuilles Locaux, Équipements,
-  Exemplaires, Préventifs, Bons, Tâches, Demandes, Notes, Inventaire, Fournisseurs, Commandes, Équipe.
-  Vous choisissez le nom de l'hôtel. Les feuilles et colonnes masquées sont ignorées.
-  Aucun fichier Excel n'est dans ce dépôt.
+- Les données sont enregistrées dans la base Firebase du projet et se mettent à jour **en direct**
+  sur tous les appareils connectés.
+- **Sans réseau**, l'application continue de fonctionner : les modifications sont gardées sur l'appareil
+  et envoyées automatiquement au retour du réseau (indicateur en haut : « Hors ligne · n en attente »).
+- Pour ajouter un hôtel : **Réglages → Importer un hôtel depuis Excel** (format GMAO_ADT2), ou le menu des hôtels.
+- Les données enregistrées sur un appareil avant la connexion Firebase peuvent être transférées avec
+  **Réglages → Envoyer les données de cet appareil vers le serveur**.
+
+## Gérer les accès (console Firebase)
+
+1. **Créer une personne** : Authentication → Users → *Ajouter un utilisateur* (courriel + mot de passe).
+   La personne se connecte avec son identifiant (partie avant le @) ou son courriel complet.
+2. **Lui donner accès aux données** : ajoutez son courriel dans la liste des règles Firestore, puis *Publier*.
+3. **Retirer un accès** : supprimez ou désactivez le compte, et retirez le courriel des règles.
+
+Modèle de règles Firestore (Firestore Database → Règles), à compléter avec les courriels autorisés :
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function autorise() {
+      return request.auth != null && request.auth.token.email in [
+        'prenom.nom@exemple.com'
+      ];
+    }
+    match /{document=**} {
+      allow read, write: if autorise();
+    }
+  }
+}
+```
 
 ## Confidentialité
 
 Avec un compte GitHub gratuit, le dépôt et le site sont **publics** : n'y ajoutez aucune donnée d'hôtel
-(fichiers Excel, sauvegardes). Le code de l'application ne contient que le gabarit générique 002.
+(fichiers Excel, sauvegardes) ni liste de personnes. Le code ne contient que le gabarit générique 002 et la
+configuration Firebase de l'application web : c'est la connexion et les règles Firestore qui protègent les données.
 
 ## Mettre à jour l'application
 

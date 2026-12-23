@@ -217,8 +217,9 @@ const monday=s=>{const d=new Date(s+'T12:00');const w=(d.getDay()+6)%7;d.setDate
 const fmtD=s=>s?new Date(s+'T12:00').toLocaleDateString('fr-CA',{day:'numeric',month:'short'}):'—';
 const fmtDL=s=>s?new Date(s+'T12:00').toLocaleDateString('fr-CA',{weekday:'short',day:'numeric',month:'short'}):'—';
 const fmtMin=m=>{m=+m||0;if(!m)return '';return m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+String(m%60).padStart(2,'0'):'')};
-const safe=u=>/^(https:\/\/|\/_blob\/|data:(image\/(png|jpeg|webp)|application\/pdf);base64,)/.test(String(u||''));
-const fileLink=(m,cls='')=>m&&safe(m.url)?(String(m.url).startsWith('data:')?`<button class="${cls||'lk'}" data-act="openFile" data-u="${esc(m.url)}" style="${cls?'':'padding:0;color:var(--brick)'}">${esc(m.nom||'Ouvrir le manuel')}</button>`:`<a ${cls?`class="${cls}"`:''} href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.nom||'Ouvrir le manuel')}</a>`):'';
+const imgA=u=>String(u).startsWith('fs:')?`data-fs="${esc(String(u).slice(3))}" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="`:`src="${esc(u)}"`;
+const safe=u=>/^(fs:[a-z0-9]+$|https:\/\/|\/_blob\/|data:(image\/(png|jpeg|webp)|application\/pdf);base64,)/.test(String(u||''));
+const fileLink=(m,cls='')=>m&&safe(m.url)?(/^(data|fs):/.test(String(m.url))?`<button class="${cls||'lk'}" data-act="openFile" data-u="${esc(m.url)}" style="${cls?'':'padding:0;color:var(--brick)'}">${esc(m.nom||'Ouvrir le manuel')}</button>`:`<a ${cls?`class="${cls}"`:''} href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.nom||'Ouvrir le manuel')}</a>`):'';
 const byName=(a,b)=>String(a.nom||'').localeCompare(String(b.nom||''),'fr',{numeric:true});
 const byDate=(a,b)=>String(a.date||'').localeCompare(String(b.date||''));
 const sum=(a,f)=>a.reduce((s,x)=>s+(+f(x)||0),0);
@@ -257,7 +258,7 @@ const hid=x=>x.hotelId||'hotel';
 const V=c=>{const a=Object.values(S[c]);return PER.has(c)?a.filter(x=>hid(x)===H):a};
 const HOT=()=>S.config[H]||null;
 const hotels=()=>Object.values(S.config).sort(byName);
-function setHotel(id){H=id;setTimeout(()=>{try{migrateRdc()}catch(e){}},300);try{localStorage.setItem('gmao-hotel',id)}catch(e){}UI.q='';UI.inst=null;UI.bt='ouverts';if(location.hash.slice(1)==='accueil'||!location.hash)render(true);else go('accueil')}
+function setHotel(id){H=id;if(mode==='fb')setTimeout(fbSubscribeHotel,0);setTimeout(()=>{try{migrateRdc()}catch(e){}},300);try{localStorage.setItem('gmao-hotel',id)}catch(e){}UI.q='';UI.inst=null;UI.bt='ouverts';if(location.hash.slice(1)==='accueil'||!location.hash)render(true);else go('accueil')}
 const lname=id=>S.locaux[id]?.nom||'—';
 const ename=id=>S.equipe[id]?.nom||'?';
 const OPEN=b=>b.statut!=='ferme';
@@ -272,9 +273,9 @@ const parseCible=v=>v?{cibleType:v[0]==='e'?'equipement':'local',cibleId:v.slice
 const sortedLocaux=()=>V('locaux').sort((a,b)=>(a.etage-b.etage)||byName(a,b));
 function nextNum(g){let m=0;V('bons').forEach(b=>{if(b.genre===g){const n=parseInt(String(b.num||'').split('-')[1]);if(n>m)m=n}});return PREF[g]+'-'+String(m+1).padStart(4,'0')}
 function hue(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%360;return `hsl(${h} 32% 40%)`}
-function avatar(id,s=28){const m=S.equipe[id];if(!m)return '';const ini=String(m.nom||'?').split(' ').map(x=>x[0]).slice(0,2).join('');return m.photo&&safe(m.photo)?`<img class="av" style="width:${s}px;height:${s}px" src="${esc(m.photo)}" alt="${esc(m.nom)}">`:`<span class="av" style="width:${s}px;height:${s}px;background:${hue(id)}" title="${esc(m.nom)}">${esc(ini)}</span>`}
-const thumb=u=>safe(u)?`<img src="${esc(u)}" alt="Photo">`:'';
-const photo=u=>safe(u)?`<img src="${esc(u)}" alt="Photo" loading="lazy" data-act="viewPh" data-u="${esc(u)}">`:'';
+function avatar(id,s=28){const m=S.equipe[id];if(!m)return '';const ini=String(m.nom||'?').split(' ').map(x=>x[0]).slice(0,2).join('');return m.photo&&safe(m.photo)?`<img class="av" style="width:${s}px;height:${s}px" ${imgA(m.photo)} alt="${esc(m.nom)}">`:`<span class="av" style="width:${s}px;height:${s}px;background:${hue(id)}" title="${esc(m.nom)}">${esc(ini)}</span>`}
+const thumb=u=>safe(u)?`<img ${imgA(u)} alt="Photo">`:'';
+const photo=u=>safe(u)?`<img ${imgA(u)} alt="Photo" loading="lazy" data-act="viewPh" data-u="${esc(u)}">`:'';
 const instId=(eq,loc)=>eq+'_'+loc;const instOf=(eq,loc)=>S.instances[instId(eq,loc)]||null;
 const ETATS={bon:'Bon état',surveiller:'À surveiller',remplacer:'À remplacer'};
 const shortLoc=l=>l?String(l.nom).replace(/^Chambre\s*/,''):'?';
@@ -297,9 +298,9 @@ function toast(t){const d=document.createElement('div');d.className='toast';d.te
 
 /* ---------- données ---------- */
 let Q=Promise.resolve(),pending=0;
-function setSync(){const s=$('#sync');if(!s)return;const t=s.querySelector('span');const off=navigator.onLine===false;s.className='sync'+(pending||(off&&mode!=='local')?' busy':mode!=='db'&&mode!=='local'?' off':'');t.textContent=mode==='local'?(pending?'Enregistrement…':'Enregistré sur cet appareil'):off?'Hors ligne':pending?'Enregistrement…':mode==='db'?(loadNote?'Connexion lente':'Enregistré'):mode==='demo'?'Aperçu : non enregistré':'Chargement…'}
+function setSync(){const s=$('#sync');if(!s)return;const t=s.querySelector('span');const off=navigator.onLine===false;s.className='sync'+(pending||(off&&mode!=='local'&&mode!=='fb')?' busy':mode!=='db'&&mode!=='local'?' off':'');t.textContent=mode==='fb'?(off?(pending?'Hors ligne · '+pending+' en attente':'Hors ligne · enregistré sur l’appareil'):pending?'Synchronisation…':'Synchronisé'):mode==='local'?(pending?'Enregistrement…':'Enregistré sur cet appareil'):off?'Hors ligne':pending?'Enregistrement…':mode==='db'?(loadNote?'Connexion lente':'Enregistré'):mode==='demo'?'Aperçu : non enregistré':'Chargement…'}
 async function dbOp(fn){for(let i=0;;i++){try{return await fn()}catch(e){if(i<5&&['resource_exhausted','unavailable'].includes(e?.code)){await sleep(700*(i+1));continue}throw e}}}
-function enqueue(fn){if(mode!=='db'&&mode!=='local')return Promise.resolve();pending++;setSync();Q=Q.then(()=>dbOp(fn)).catch(e=>{toast(e?.code==='invalid_argument'?"Vous n'avez pas le droit de modifier ces données.":e?.code==='quota_exceeded'?'Espace de stockage plein.':"Erreur d'enregistrement ("+(e?.code||'inconnue')+')')}).finally(()=>{pending--;setSync()});return Q}
+function enqueue(fn){if(mode==='fb'){pending++;setSync();Promise.resolve().then(fn).catch(e=>toast(e?.code==='permission-denied'?'Accès refusé par le serveur.':"Erreur d'enregistrement ("+(e?.code||'inconnue')+')')).finally(()=>{pending--;setSync()});return Promise.resolve()}if(mode!=='db'&&mode!=='local')return Promise.resolve();pending++;setSync();Q=Q.then(()=>dbOp(fn)).catch(e=>{toast(e?.code==='invalid_argument'?"Vous n'avez pas le droit de modifier ces données.":e?.code==='quota_exceeded'?'Espace de stockage plein.':"Erreur d'enregistrement ("+(e?.code||'inconnue')+')')}).finally(()=>{pending--;setSync()});return Q}
 function save(c,o){const id=o.id||uid();const body=cp(o);delete body.id;if(PER.has(c)&&!body.hotelId)body.hotelId=H;S[c]={...S[c],[id]:{...body,id}};render(true);enqueue(()=>db.collection(c).doc(id).set(body));return S[c][id]}
 function remove(c,id){const n={...S[c]};delete n[id];S[c]=n;render(true);enqueue(()=>db.collection(c).doc(id).delete())}
 
@@ -308,7 +309,7 @@ function pickFile(accept){return new Promise(res=>{const i=document.createElemen
 const blobToData=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)});
 const loadImg=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
 async function shrink(f,max,q){const u=URL.createObjectURL(f);try{const im=await loadImg(u);const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,'image/jpeg',q))}finally{URL.revokeObjectURL(u)}}
-async function pickPhoto(){const f=await pickFile('image/*');if(!f)return null;toast('Ajout de la photo…');try{const b=await shrink(f,assets?1600:640,assets?.82:.6);if(assets){const r=await assets.upload(b);return r.url}return await blobToData(b)}catch(e){toast('Photo impossible ('+(e?.code||e?.message||'erreur')+')');return null}}
+async function pickPhoto(){const f=await pickFile('image/*');if(!f)return null;toast('Ajout de la photo…');try{const b=await shrink(f,mode==='fb'?1280:assets?1600:640,mode==='fb'?.72:assets?.82:.6);if(assets){const r=await assets.upload(b);return r.url}return await blobToData(b)}catch(e){toast('Photo impossible ('+(e?.code||e?.message||'erreur')+')');return null}}
 
 /* ---------- modales ---------- */
 function openModal(html,wide){$('#modal').innerHTML=`<div class="mback" data-back="1"><div class="mbox" role="dialog" aria-modal="true" ${wide?'style="max-width:860px"':''}>${html}</div></div>`;const f=$('#modal input:not([type=hidden]),#modal select,#modal textarea');if(f&&window.innerWidth>860)f.focus()}
@@ -387,15 +388,17 @@ function draw(){
  pendingRender=false;
  const main=$('#main');
  const ae=document.activeElement;const fid=ae&&ae.id&&main.contains(ae)?ae.id:null;let pos=null;try{pos=ae.selectionStart}catch(e){}
+ if(mode==='login'){shell(false);$('#hsel').hidden=true;main.innerHTML=loginView();return}
+ if(mode==='fberr'){shell(false);main.innerHTML=`<div class="wiz card" style="margin:6vh auto"><h2>Connexion impossible</h2><p>L'application n'a pas pu charger ses composants. Ouvrez-la une première fois avec Internet, puis réessayez.</p><button class="btn pri" onclick="location.reload()">Réessayer</button></div>`;return}
  if(seeding){shell(false);main.innerHTML=`<div class="wiz card"><h2>${esc(seeding.label||'Enregistrement…')}</h2><div class="prog"><i style="width:${Math.round(seeding.done/seeding.total*100)}%"></i></div><p class="sm mute">${seeding.done} / ${seeding.total} fiches enregistrées. Gardez cette page ouverte.</p></div>`;return}
  if(COLS.some(c=>!seen.has(c))){shell(false);main.innerHTML=`<p class="empty">Chargement des données…</p>${loadNote?`<p class="banner">${esc(loadNote)}</p>`:''}`;return}
- if(!S.config[H]&&!seeding){const hs=hotels();if(hs.length)H=hs[0].id}
+ if(!S.config[H]&&!seeding){const hs=hotels();if(hs.length){H=hs[0].id;if(mode==='fb'){fbSubscribeHotel();return}}}
  if(route()[0]==='import'&&!seeding){shell(true);main.innerHTML=VIEWS.import(route()[1]);return}
  if(!V('locaux').length){if(!confirmed.has('locaux')){shell(false);main.innerHTML='<p class="empty">Vérification des données…</p>';return}shell(false);main.innerHTML=wizard();return}
  shell(true);
  const [r,id]=route();
  const fn=VIEWS[r]||VIEWS.accueil;
- main.innerHTML=(mode==='demo'?`<p class="banner">Mode aperçu : cette vue ne peut pas enregistrer. Ouvrez l'application depuis son lien pour garder vos données.</p>`:'')+(loadNote?`<p class="banner">${esc(loadNote)}</p>`:'')+selBar()+(navigator.onLine===false&&mode!=='local'?`<p class="banner" style="border-color:var(--brick)">Hors ligne : ce que vous saisissez s'affiche, mais risque de ne pas être enregistré tant que le réseau n'est pas revenu. Les photos ne peuvent pas être envoyées. Attendez le retour du réseau avant de fermer l'application.</p>`:'')+fn(id);
+ main.innerHTML=(mode==='demo'?`<p class="banner">Mode aperçu : cette vue ne peut pas enregistrer. Ouvrez l'application depuis son lien pour garder vos données.</p>`:'')+(loadNote?`<p class="banner">${esc(loadNote)}</p>`:'')+selBar()+(navigator.onLine===false&&mode!=='local'&&mode!=='fb'?`<p class="banner" style="border-color:var(--brick)">Hors ligne : ce que vous saisissez s'affiche, mais risque de ne pas être enregistré tant que le réseau n'est pas revenu. Les photos ne peuvent pas être envoyées. Attendez le retour du réseau avant de fermer l'application.</p>`:'')+fn(id);
  decorateSel();
  if(fid){const el=document.getElementById(fid);if(el){el.focus();try{if(pos!=null)el.setSelectionRange(pos,pos)}catch(e){}}}
 }
@@ -622,9 +625,10 @@ VIEWS.archives=()=>{const q=UI.q.toLowerCase();const fer=V('bons').filter(b=>!OP
  ${Object.keys(by).sort().map(k=>`<section class="card folder"><div class="ch"><h2>${esc(k)}</h2><span class="sm mute">${by[k].length}</span></div><table class="stack"><thead><tr><th>Fermé le</th><th>Numéro</th><th>Titre</th><th>Rapport</th></tr></thead><tbody>${by[k].sort((a,b)=>String(b.fermeLe).localeCompare(String(a.fermeLe))).map(b=>`<tr><td>${fmtD(b.fermeLe)}</td><td><a data-go="bon-${b.id}" style="cursor:pointer;font-weight:600">${esc(b.num)}</a></td><td>${esc(b.titre)}</td><td>${b.rapport?`<button class="lk" data-act="pdf" data-id="${b.id}">PDF</button>`:'<span class="mute sm">Sans rapport</span>'}</td></tr>`).join('')}</tbody></table></section>`).join('')||`<section class="card">${empty('Aucun bon fermé.')}</section>`}`};
 
 VIEWS.reglages=()=>{const h=HOT()||{};const hs=hotels();const cnt=(c,id)=>Object.values(S[c]).filter(x=>hid(x)===id).length;return `<header class="ph"><div><h1>Réglages</h1></div><div class="ph-act"><button class="btn pri" data-act="exportX" data-v="1">Exporter vers Excel</button></div></header>
- <section class="card"><div class="ch"><h2>Hôtels</h2><a data-act="newHotel">+ Nouvel hôtel</a></div>${hs.map(x=>`<div class="row" style="cursor:default"><span class="rmain"><b>${esc(x.nom||'Hôtel')}${x.id===H?' <span class="badge">Ouvert</span>':''}</b><span class="sm mute">${cnt('locaux',x.id)} locaux · ${cnt('equipements',x.id)} équipements · ${cnt('preventifs',x.id)} préventifs · ${cnt('bons',x.id)} bons</span></span><span class="rside">${x.id!==H?`<button class="btn sm" data-act="openHotel" data-id="${esc(x.id)}">Ouvrir</button>`:`<button class="btn sm ghost" data-act="renameHotel">Renommer</button>`}</span></div>`).join('')}</section>
+ <section class="card"><div class="ch"><h2>Hôtels</h2><a data-act="newHotel">+ Nouvel hôtel</a></div>${hs.map(x=>`<div class="row" style="cursor:default"><span class="rmain"><b>${esc(x.nom||'Hôtel')}${x.id===H?' <span class="badge">Ouvert</span>':''}</b><span class="sm mute">${mode==='fb'&&x.id!==H?'Ouvrez l’hôtel pour voir le détail':`${cnt('locaux',x.id)} locaux · ${cnt('equipements',x.id)} équipements · ${cnt('preventifs',x.id)} préventifs · ${cnt('bons',x.id)} bons`}</span></span><span class="rside">${x.id!==H?`<button class="btn sm" data-act="openHotel" data-id="${esc(x.id)}">Ouvrir</button>`:`<button class="btn sm ghost" data-act="renameHotel">Renommer</button>`}</span></div>`).join('')}</section>
  <section class="card"><h2 style="margin-bottom:6px">Importer un hôtel depuis Excel</h2><p class="sm mute" style="margin-top:0">Utilisez un fichier exporté par l'application, ou tout fichier au même format (comme GMAO_ADT2) : feuilles Locaux, Équipements, Exemplaires, Préventifs, et si besoin Bons, Tâches, Demandes, Notes, Inventaire, Fournisseurs, Commandes, Équipe. L'ancien format EQUIPMENT / PREVENTIF est encore accepté. Vous choisissez le nom de l'hôtel. Les feuilles et colonnes masquées sont ignorées.</p><button class="btn pri" data-act="importX">Choisir un fichier Excel</button></section>
- <section class="card"><h2 style="margin-bottom:6px">Sauvegarde complète</h2><p class="sm mute" style="margin-top:0">${mode==='local'?'Vos données sont enregistrées dans ce navigateur, sur cet appareil seulement. Faites une sauvegarde régulièrement et pour passer à un autre appareil.':'Un fichier .json avec tous les hôtels, photos comprises, pour passer à la version autonome (GitHub) ou garder une copie.'}</p><div class="mbtns"><button class="btn" data-act="backup">Télécharger une sauvegarde</button><button class="btn ghost" data-act="restore">Restaurer une sauvegarde</button></div></section>
+${mode==='fb'?` <section class="card"><h2 style="margin-bottom:6px">Compte</h2><p class="sm mute" style="margin-top:0">Connecté : <b>${esc(String(fbUser?.email||'').replace(/@gmao\.local$/,''))}</b>. Les données sont partagées avec toutes les personnes autorisées et se mettent à jour en direct. Sans réseau, vos modifications sont gardées sur l'appareil et envoyées au retour du réseau.</p><div class="mbtns"><button class="btn" data-act="pushLocal">Envoyer les données de cet appareil vers le serveur</button><button class="btn ghost" data-act="logout">Se déconnecter</button></div></section>`:''}
+ <section class="card"><h2 style="margin-bottom:6px">Sauvegarde complète</h2><p class="sm mute" style="margin-top:0">${mode==='fb'?'Une copie de tous les hôtels dans un fichier .json, photos comprises.':mode==='local'?'Vos données sont enregistrées dans ce navigateur, sur cet appareil seulement. Faites une sauvegarde régulièrement et pour passer à un autre appareil.':'Un fichier .json avec tous les hôtels, photos comprises, pour passer à la version autonome (GitHub) ou garder une copie.'}</p><div class="mbtns"><button class="btn" data-act="backup">Télécharger une sauvegarde</button><button class="btn ghost" data-act="restore">Restaurer une sauvegarde</button></div></section>
  <section class="card"><h2 style="margin-bottom:6px">Exporter vers Excel</h2><p class="sm mute" style="margin-top:0">Un fichier .xlsx avec une feuille par type de données. Les feuilles EQUIPMENT et PREVENTIF reprennent les colonnes visibles de votre fichier « Donnée équipement Complet ». Les photos restent dans l'application.</p><div class="mbtns"><button class="btn pri" data-act="exportX" data-v="1">${esc(h.nom||'Cet hôtel')}</button>${hs.length>1?`<button class="btn" data-act="exportX" data-v="all">Tous les hôtels (${hs.length})</button>`:''}</div></section>
  <section class="card"><h2 style="margin-bottom:6px">Repartir de zéro pour ${esc(h.nom||'cet hôtel')}</h2><p class="sm mute" style="margin-top:0">Supprime les locaux, équipements, préventifs, bons, demandes, notes et l'inventaire de cet hôtel seulement, puis relance l'assistant. L'équipe et les autres hôtels ne sont pas touchés.</p><div class="mbtns"><button class="btn dark" data-act="reset">Réinitialiser cet hôtel</button>${hs.length>1?`<button class="btn ghost danger" data-act="delHotel">Supprimer cet hôtel</button>`:''}</div></section>`};
 VIEWS.plus=()=>`<header class="ph"><h1>Menu</h1></header><section class="card">${NAV.map(([k,l])=>`<button class="row" data-go="${k}"><span class="rmain"><b>${l}</b></span><span class="rside mute">›</span></button>`).join('')}</section>`;
@@ -668,9 +672,9 @@ function emailStep(b,oblig){const p=S.preventifs[b.preventifId];const fo=S.fourn
  const show=()=>{openModal(`<h2>${oblig?'Courriel obligatoire':'Envoyer le rapport'}</h2><p>Destinataire : <b>${esc(dest||'à préciser')}</b></p><p class="sm mute">Téléchargez le PDF, puis ouvrez le courriel prérempli et joignez-y le fichier.</p><div class="mbtns" style="flex-direction:column;align-items:stretch"><button class="btn" data-act="pdf" data-id="${b.id}">1. Télécharger le PDF</button><a class="btn" href="${esc(href)}" target="_blank" rel="noopener">2. Ouvrir le courriel prérempli</a><button class="btn pri" id="msent">3. Marquer comme envoyé</button>${oblig?'':'<button class="btn ghost" data-act="closeModal">Plus tard</button>'}</div>`);$('#msent').onclick=()=>{const c=cp(S.bons[b.id]);c.rapport={...(c.rapport||{}),envoye:today()};save('bons',c);closeModal();toast('Envoi noté')}};
  if(oblig)show();else confirmModal('Envoyer le rapport par courriel ?',`Le rapport de ${b.num} est prêt.`,'Oui, préparer le courriel',show)}
 function loadScript(urls,ok){return new Promise((res,rej)=>{const tryN=i=>{if(ok())return res();if(i>=urls.length)return rej(new Error('script'));const sc=document.createElement('script');sc.src=urls[i];sc.onload=()=>ok()?res():tryN(i+1);sc.onerror=()=>{sc.remove();tryN(i+1)};document.head.appendChild(sc)};tryN(0)})}
-const libUrls=(local,cdn)=>mode==='local'?[local,cdn]:[cdn,local];
+const libUrls=(local,cdn)=>mode!=='db'?[local,cdn]:[cdn,local];
 let jsp=null;function loadJsPDF(){if(window.jspdf)return Promise.resolve(window.jspdf.jsPDF);if(jsp)return jsp;jsp=loadScript(libUrls('lib/jspdf.umd.min.js','https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'),()=>!!window.jspdf).then(()=>window.jspdf.jsPDF).catch(e=>{jsp=null;throw e});return jsp}
-async function imgData(u){const r=await fetch(u);const d=await blobToData(await r.blob());const im=await loadImg(d);return {d,w:im.naturalWidth,h:im.naturalHeight}}
+async function imgData(u){if(String(u).startsWith('fs:'))u=await fsGet(u);const r=await fetch(u);const d=await blobToData(await r.blob());const im=await loadImg(d);return {d,w:im.naturalWidth,h:im.naturalHeight}}
 async function makePdf(b){const J=await loadJsPDF();const doc=new J({unit:'mm',format:'letter'});const W=216,M=16,B=262;let y=18;
  const tx=(t,sz=10,bold=false,col=[20,18,16])=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(sz);doc.setTextColor(...col);doc.splitTextToSize(String(t??''),W-2*M).forEach(l=>{if(y>B){doc.addPage();y=18}doc.text(l,M,y);y+=sz*.45})};
  const img=async u=>{if(!safe(u))return;try{const i=await imgData(u);const h=40,w=Math.min(70,h*i.w/i.h);if(y+h>B){doc.addPage();y=18}doc.addImage(i.d,'JPEG',M,y,w,h);y+=h+3}catch(e){}};
@@ -692,7 +696,7 @@ const getB=id=>S.bons[id];
 const upTask=(d,fn)=>{const b=cp(getB(d.id));if(!b)return;fn(b.taches[+d.i],b);if(b.statut==='ouvert')b.statut='encours';save('bons',b)};
 const ACT={
  closeModal,signaler:d=>signaler(d.loc),
- viewPh:d=>openModal(`<img class="big" src="${esc(d.u)}" alt="Photo"><div class="mbtns"><span class="sp"></span><button class="btn" data-act="closeModal">Fermer</button></div>`,1),
+ viewPh:d=>openModal(`<img class="big" ${imgA(d.u)} alt="Photo"><div class="mbtns"><span class="sp"></span><button class="btn" data-act="closeModal">Fermer</button></div>`,1),
  roomStat:d=>{const l=S.locaux[d.id];const ob=V('bons').filter(b=>OPEN(b)&&b.cibleType==='local'&&b.cibleId===d.id);openModal(`<h2>${esc(l.nom)}</h2><div class="tabs">${Object.entries(STAT).map(([k,v])=>`<button class="tab st-${k} ${(l.statut||'libre')===k?'on':''}" data-act="setStat" data-id="${d.id}" data-v="${k}" data-close="1"><i class="dot" style="margin-right:6px"></i>${v}</button>`).join('')}</div>${ob.map(bonRow).join('')}<div class="mbtns"><button class="btn ghost" data-act="signaler" data-loc="${d.id}">Signaler</button><span class="sp"></span><button class="btn" data-go="local-${d.id}">Voir la fiche</button></div>`)},
  setStat:d=>{save('locaux',{...cp(S.locaux[d.id]),statut:d.v});if(d.close)closeModal()},
  cal:d=>{UI.calOff=d.v==='0'?0:UI.calOff+(+d.v);render(true)},
@@ -707,7 +711,8 @@ const ACT={
  selAll:()=>{(UI.lastList||[]).forEach(id=>UI.sel.add(id));render(true)},selNone:()=>{UI.sel=new Set();render(true)},
  batchDel:()=>{const cfg=SELV[route()[0]];const ids=[...UI.sel];confirmModal(`Supprimer ${ids.length} ${ids.length>1?cfg[3]:cfg[2]} ?`,'Cette action est définitive.','Supprimer',()=>{ids.forEach(id=>remove(cfg[0],id));UI.sel=new Set();toast(ids.length+' supprimés')},true)},
  batchEdit:()=>batchEdit(),
- openFile:d=>{try{const [h,b64]=d.u.split(',');const mime=(h.match(/data:([^;]+)/)||[])[1]||'application/octet-stream';const bin=atob(b64);const arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);const u=URL.createObjectURL(new Blob([arr],{type:mime}));const w=window.open(u,'_blank');if(!w){const a=document.createElement('a');a.href=u;a.download='document.pdf';document.body.appendChild(a);a.click();a.remove()}}catch(e){toast('Impossible d’ouvrir le fichier')}},
+ openFile:async d=>{if(String(d.u).startsWith('fs:')){try{d={...d,u:await fsGet(d.u)}}catch(e){toast('Fichier indisponible hors ligne');return}if(!d.u){toast('Fichier introuvable');return}}try{const [h,b64]=d.u.split(',');const mime=(h.match(/data:([^;]+)/)||[])[1]||'application/octet-stream';const bin=atob(b64);const arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);const u=URL.createObjectURL(new Blob([arr],{type:mime}));const w=window.open(u,'_blank');if(!w){const a=document.createElement('a');a.href=u;a.download='document.pdf';document.body.appendChild(a);a.click();a.remove()}}catch(e){toast('Impossible d’ouvrir le fichier')}},
+ logout:()=>confirmModal('Se déconnecter ?',pending?'Des modifications ne sont pas encore envoyées : elles pourraient être perdues.':'Vous devrez vous reconnecter pour revoir les données.','Se déconnecter',()=>fauth&&fauth.signOut(),!!pending),pushLocal:()=>pushLocal(),
  backup:()=>backupAll(),restore:()=>restoreAll(),loadXlsx:()=>importExcel(),importX:()=>importExcel(),
  newNote:d=>noteForm({equipementId:d.eq||'',localId:d.loc||'',type:'particularite'}),
  editNote:d=>noteForm(S.notes[d.id]),
@@ -788,7 +793,7 @@ function woTxt(p){const ins=p.genre==='inspection',n=+p.freqN||1,u=p.freqU;let f
 const phCell=u=>u?(String(u).startsWith('https://')?u:"Oui (dans l'application)"):'';
 async function exportXlsx(all){
  if(!dl){toast('Le téléchargement n’est pas disponible dans cette vue. Ouvrez l’application depuis son lien.');return}
- toast('Préparation du fichier Excel…');let X;try{X=await loadXLSX()}catch(e){toast('Impossible de charger le module Excel. Vérifiez la connexion.');return}
+ toast('Préparation du fichier Excel…');if(all&&mode==='fb'){try{await fbLoadAll()}catch(e){toast('Chargement de tous les hôtels impossible ('+(e.code||'erreur')+')');return}}let X;try{X=await loadXLSX()}catch(e){toast('Impossible de charger le module Excel. Vérifiez la connexion.');return}
  const hs=all?hotels():[HOT()||{id:H,nom:'Hôtel'}];const T=(v)=>{if(v==null)return '';if(typeof v==='string'&&v.length>32000)return v.slice(0,32000)+'…';return v};
  const SH={},add=(name,head,rows)=>{(SH[name]=SH[name]||{head:all?['Hôtel',...head]:head,rows:[]});rows.forEach(r=>SH[name].rows.push(r))};
  for(const h of hs){const of=c=>Object.values(S[c]).filter(x=>hid(x)===h.id);const P=r=>all?[h.nom||'',...r]:r;
@@ -834,8 +839,8 @@ function batchEdit(){const cfg=SELV[route()[0]];const col=cfg[0];const ids=[...U
   toast(n?`${n} ${n>1?cfg[3]:cfg[2]} modifié${n>1?'s':''}`:'Aucun changement à appliquer')}})}
 async function backupAll(){if(!dl){toast('Le téléchargement n’est pas disponible ici.');return}toast('Préparation de la sauvegarde…');
  const data={};COLS.forEach(c=>{data[c]=cp(S[c])});
- const urls=new Set();JSON.stringify(data,(k,v)=>{if(typeof v==='string'&&v.startsWith('/_blob/'))urls.add(v);return v});
- const map={};let i=0;for(const u of urls){try{const r=await fetch(u);map[u]=await blobToData(await r.blob())}catch(e){}if(++i%10===0)toast(`Photos : ${i}/${urls.size}`)}
+ const urls=new Set();JSON.stringify(data,(k,v)=>{if(typeof v==='string'&&(v.startsWith('/_blob/')||/^fs:[a-z0-9]+$/.test(v)))urls.add(v);return v});
+ const map={};let i=0;for(const u of urls){try{if(u.startsWith('fs:'))map[u]=await fsGet(u);else{const r=await fetch(u);map[u]=await blobToData(await r.blob())}}catch(e){}if(++i%10===0)toast(`Photos : ${i}/${urls.size}`)}
  const json=JSON.stringify({app:'GMAO',version:1,date:new Date().toISOString(),data},(k,v)=>typeof v==='string'&&map[v]?map[v]:v);
  try{await dl.save({filename:`GMAO sauvegarde ${today()}.json`,data:new Blob([json],{type:'application/json'})});toast('Sauvegarde prête')}catch(e){if(e?.code!=='declined')toast('Sauvegarde impossible ('+(e?.code||e?.message||'erreur')+')')}}
 async function restoreAll(){const f=await pickFile('application/json,.json');if(!f)return;let j;try{j=JSON.parse(await f.text())}catch(e){toast('Fichier illisible');return}
@@ -966,6 +971,7 @@ async function createHotel(){
  seeding=null;const chef=V('equipe').find(m=>/chef/i.test(m.poste||''));if(chef&&(!me||!S.equipe[me]))setMe(chef.id);go('accueil');render(true);toast('Hôtel créé')}
 async function writeItems(items){
  items.forEach(([c,o])=>{const body=cp(o);delete body.id;S[c]={...S[c],[o.id]:{...body,id:o.id}}});
+ if(mode==='fb'){try{await fbCommit(items.map(([c,o])=>{const b=cp(o);delete b.id;return [c,o.id,b]}))}catch(e){seeding=null;toast('Envoi interrompu ('+(e?.code||'erreur')+')');render(true);return false}return true}
  if(mode!=='db'&&mode!=='local'){seeding.done=items.length;return true}
  let i=0,fail=null;const worker=async()=>{while(i<items.length&&!fail){const [c,o]=items[i++];const body=cp(o);delete body.id;try{await dbOp(()=>db.collection(c).doc(o.id).set(body))}catch(e){fail=e;return}seeding.done++;if(seeding.done%10===0)draw()}};
  await Promise.all([...Array(6)].map(worker));
@@ -1015,6 +1021,7 @@ VIEWS.import=code=>{if(!FILE){loadFile().catch(()=>{});return `<p class="empty">
 async function resetAll(delHotel){
  const all=COLS.filter(c=>PER.has(c)).flatMap(c=>V(c).map(x=>[c,x.id]));if(delHotel)all.push(['config',H]);
  seeding={done:0,total:Math.max(1,all.length),label:delHotel?'Suppression de l’hôtel…':'Suppression des données de cet hôtel…'};render(true);
+ if(mode==='fb'){await fbCommit(all.map(([c,id])=>[c,id,null]));all.forEach(([c,id])=>{const n={...S[c]};delete n[id];S[c]=n});try{const q=await fdb.collection('fichiers').where('hotelId','==',H).get();await fbCommit(q.docs.map(d=>['fichiers',d.id,null]))}catch(e){}all.length=0}
  for(const [c,id] of all){if(mode==='db'||mode==='local'){try{await dbOp(()=>db.collection(c).doc(id).delete())}catch(e){seeding=null;toast('Suppression interrompue ('+(e?.code||'erreur')+'). Réessayez.');render(true);return}}const n={...S[c]};delete n[id];S[c]=n;seeding.done++;if(seeding.done%5===0)draw()}
  confirmed.add('locaux');seeding=null;if(delHotel){const hs=hotels();setHotel(hs[0]?.id||'hotel');toast('Hôtel supprimé')}else{go('accueil');render(true)}}
 function newHotel(){formModal({title:'Nouvel hôtel',ok:"Créer et décrire l'hôtel",obj:{},fields:[{k:'nom',label:"Nom de l'hôtel",req:1}],onSave:o=>{const id=uid();save('config',{id,nom:o.nom,creeLe:today(),dataVersion:3});setHotel(id);toast("Décrivez maintenant la structure de l'hôtel")}})}
@@ -1136,14 +1143,53 @@ window.addEventListener('hashchange',()=>{const [r]=route();if(r!==lastR){UI.q='
 
 /* ---------- démarrage ---------- */
 let rdcDone={};
-async function migrateRdc(){const h=HOT();if(!h||!h.source||h.rdc||rdcDone[H]||seeding||(mode!=='db'&&mode!=='local'))return;rdcDone[H]=1;let n=0;
+async function migrateRdc(){const h=HOT();if(!h||!h.source||h.rdc||rdcDone[H]||seeding||(mode!=='db'&&mode!=='local'&&mode!=='fb'))return;rdcDone[H]=1;let n=0;
  for(const l of V('locaux')){if(l.code&&l.type!=='chambre'&&+l.etage===1){const g=guessFloor(l.code,l.nom,l.type);if(g!==1){save('locaux',{...cp(l),etage:g});n++}}}
  save('config',{...cp(h),rdc:true});if(n)toast(n+' locaux replacés (rez-de-chaussée et étages)')}
 let migrating=false;
-async function migrate(){const h=HOT();if(migrating||seeding||(mode!=='db'&&mode!=='local')||!h||h.dataVersion!==2)return;migrating=true;
+async function migrate(){const h=HOT();if(migrating||seeding||(mode!=='db'&&mode!=='local'&&mode!=='fb')||!h||h.dataVersion!==2)return;migrating=true;
  const want={};XL.P.forEach(r=>{want[r[1]+'|'+r[2]]=/^inspection/i.test(r[7])?'inspection':'travail'});
  let n=0;for(const p of V('preventifs')){const g=want[p.code+'|'+p.nom];if(g&&g!==p.genre){const np={...cp(p),genre:g};if(g==='inspection'){const eq=S.equipements[p.cibleId];np.dossier=np.dossier||'Inspections / '+(eq?.categorie||'Général');np.courrielDest=np.courrielDest||S.fournisseurs[p.fournisseurId]?.courriel||''}save('preventifs',np);n++}}
  save('config',{...cp(h),dataVersion:3});await Q;migrating=false;if(n)toast(n+' préventifs passés en bons d’inspection, selon votre fichier')}
+/* ---------- mode Firebase : données partagées entre appareils ---------- */
+const FBCFG={apiKey:"AIzaSyDSOKuc7fN8pcbsClGBAPwWg_5kUog19zw",authDomain:"gmao-germain.firebaseapp.com",projectId:"gmao-germain",storageBucket:"gmao-germain.firebasestorage.app",messagingSenderId:"936015763998",appId:"1:936015763998:web:c5c3749e9d4ad1e2e8ac0f"};
+let fdb=null,fauth=null,fbUser=null,fbSubs=[],fbSubH=null;const fsCache=new Map();
+const FBV='10.14.1';
+async function fsGet(u){const id=String(u).slice(3);if(fsCache.has(id))return fsCache.get(id);if(!fdb)return '';const d=await fdb.collection('fichiers').doc(id).get();const v=d.exists?d.data().data:'';if(v)fsCache.set(id,v);return v}
+function hydrateFs(root){(root||document).querySelectorAll('img[data-fs]:not([data-h])').forEach(im=>{im.dataset.h='1';const id=im.dataset.fs;fsGet('fs:'+id).then(v=>{if(v)im.src=v}).catch(()=>{})})}
+new MutationObserver(()=>{if(document.querySelector('img[data-fs]:not([data-h])'))hydrateFs()}).observe(document.documentElement,{childList:true,subtree:true});
+async function fbCommit(ops){/* ops: [col,id,body|null] */ for(let i=0;i<ops.length;i+=400){const b=fdb.batch();ops.slice(i,i+400).forEach(([c,id,body])=>{const r=fdb.collection(c).doc(id);body===null?b.delete(r):b.set(r,body)});const p=b.commit();await Promise.race([p,sleep(navigator.onLine===false?300:15000)]);if(seeding){seeding.done=Math.min(seeding.total,i+400);draw()}}}
+function fbSnap(c,filterH){return snap=>{const o={};snap.docs.forEach(d=>{o[d.id]={...d.data(),id:d.id}});if(!seeding){if(filterH){const keep={};Object.entries(S[c]).forEach(([k,v])=>{if(hid(v)!==filterH)keep[k]=v});S[c]={...keep,...o}}else S[c]=o}seen.add(c);confirmed.add(c);if(COLS.every(x=>seen.has(x))){loadNote='';migrateRdc()}render(false)}}
+const fbErr=c=>e=>{seen.add(c);confirmed.add(c);loadNote=e&&e.code==='permission-denied'?"Ce compte n'a pas accès aux données. Demandez à l'administrateur de l'ajouter dans les règles Firebase.":'Connexion aux données impossible ('+((e&&e.code)||'erreur')+').';render(false)};
+function fbSubscribeHotel(){if(mode!=='fb'||fbSubH===H)return;fbSubs.filter(x=>x.h).forEach(x=>x.u());fbSubs=fbSubs.filter(x=>!x.h);fbSubH=H;COLS.filter(c=>PER.has(c)).forEach(c=>{seen.delete(c);confirmed.delete(c);fbSubs.push({h:1,u:fdb.collection(c).where('hotelId','==',H).onSnapshot(fbSnap(c,H),fbErr(c))})});render(true)}
+function fbStopAll(){fbSubs.forEach(x=>{try{x.u()}catch(e){}});fbSubs=[];fbSubH=null}
+function startFbData(){mode='fb';seen.clear();confirmed.clear();COLS.forEach(c=>S[c]={});
+ db={collection:c=>fdb.collection(c)};
+ assets={upload:async b=>{const d=await blobToData(b);if(d.length>950000)throw {code:'too_large',message:'Fichier trop lourd (max. environ 700 Ko)'};const id=uid();fsCache.set(id,d);fdb.collection('fichiers').doc(id).set({hotelId:H,data:d,type:b.type||'',cree:today(),par:fbUser?.email||''}).catch(e=>toast('Fichier non enregistré ('+(e.code||'erreur')+')'));return {url:'fs:'+id}}};
+ ['config','equipe'].forEach(c=>fbSubs.push({u:fdb.collection(c).onSnapshot(fbSnap(c,null),fbErr(c))}));
+ fbSubscribeHotel();setSync();render(true)}
+async function startFirebase(){
+ const L=(f,ok)=>loadScript([`lib/${f}`,`https://www.gstatic.com/firebasejs/${FBV}/${f}`],ok);
+ try{await L('firebase-app-compat.js',()=>!!window.firebase);await L('firebase-auth-compat.js',()=>!!(window.firebase&&firebase.auth));await L('firebase-firestore-compat.js',()=>!!(window.firebase&&firebase.firestore))}catch(e){mode='fberr';render(true);return}
+ firebase.initializeApp(FBCFG);fauth=firebase.auth();fdb=firebase.firestore();
+ try{await fdb.enablePersistence({synchronizeTabs:true})}catch(e){}
+ dl={save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=filename;a.rel='noopener';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},4000);return {status:'saved'}}};
+ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+ try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+ mode='login';render(true);
+ fauth.onAuthStateChanged(u=>{fbUser=u;if(u){if(mode!=='fb')startFbData()}else{fbStopAll();COLS.forEach(c=>S[c]={});seen.clear();confirmed.clear();mode='login';render(true)}})}
+function loginView(){return `<div class="wiz" style="max-width:420px;margin:6vh auto"><section class="card"><h1 style="font-size:30px">GMAO</h1><p class="sm mute">Connectez-vous avec votre courriel (ou votre identifiant) et votre mot de passe.</p><form id="loginf" novalidate><label class="fld"><span>Nom ou courriel</span><input id="lg-n" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label class="fld"><span>Mot de passe</span><input id="lg-p" type="password" autocomplete="current-password"></label><p class="sm warn" id="lg-e" style="min-height:1.4em;margin:0 0 8px"></p><button class="btn pri" style="width:100%">Se connecter</button></form></section></div>`}
+document.addEventListener('submit',async e=>{if(e.target.id!=='loginf')return;e.preventDefault();const n=$('#lg-n').value.trim(),p=$('#lg-p').value;if(!n||!p){$('#lg-e').textContent='Entrez le nom et le mot de passe.';return}
+ const email=n.includes('@')?n.toLowerCase():n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9._-]/g,'')+'@gmao.local';$('#lg-e').textContent='Connexion…';
+ const tryIn=async em=>fauth.signInWithEmailAndPassword(em,p);
+ try{await tryIn(email)}catch(err){const c=err&&err.code||'';$('#lg-e').textContent=c==='auth/network-request-failed'?'Pas de réseau : la première connexion demande Internet.':c==='auth/too-many-requests'?'Trop d’essais. Réessayez dans quelques minutes.':c==='auth/user-disabled'?'Ce compte est désactivé.':'Nom ou mot de passe incorrect.'}});
+async function readLocalDocs(){try{const d=await idb();return await new Promise((res,rej)=>{const out=[];const q=d.transaction('docs').objectStore('docs').openCursor();q.onsuccess=()=>{const c=q.result;if(c){const k=String(c.key),i=k.indexOf('\u0001');out.push([k.slice(0,i),{...c.value,id:k.slice(i+1)}]);c.continue()}else res(out)};q.onerror=()=>rej(q.error)})}catch(e){return []}}
+async function pushLocal(){const items=await readLocalDocs();if(!items.length){toast("Aucune donnée locale sur cet appareil.");return}
+ const nh=items.filter(x=>x[0]==='config').length;confirmModal('Envoyer vers le serveur ?',`${items.length} fiches (${nh} hôtel${nh>1?'s':''}) enregistrées sur cet appareil avant la connexion seront copiées sur le serveur. Les fiches déjà présentes avec le même identifiant seront remplacées.`,'Envoyer',async()=>{
+  const fix=[];for(const [c,o] of items){const x={...o};for(const k of ['photo'])if(typeof x[k]==='string'&&x[k].startsWith('data:')&&x[k].length<950000){const id=uid();fix.push(['fichiers',{id,hotelId:x.hotelId||'hotel',data:x[k]}]);x[k]='fs:'+id}fix.push([c,x])}
+  seeding={done:0,total:fix.length,label:'Envoi vers le serveur…'};render(true);if(!await writeItems(fix))return;seeding=null;fbSubH=null;fbSubscribeHotel();toast('Données envoyées')})}
+async function fbLoadAll(){for(const c of COLS.filter(c=>PER.has(c))){const q=await fdb.collection(c).get();const o={...S[c]};q.docs.forEach(d=>{o[d.id]={...d.data(),id:d.id}});S[c]=o}}
+
 function startDemo(){mode='demo';COLS.forEach(c=>{seen.add(c);confirmed.add(c)});render(true)}
 /* ---------- mode autonome : données dans l'appareil (IndexedDB) ---------- */
 function idbOpen(){return new Promise((res,rej)=>{if(!window.indexedDB)return rej(new Error('IndexedDB indisponible'));const r=indexedDB.open('gmao',1);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('docs'))d.createObjectStore('docs');if(!d.objectStoreNames.contains('kv'))d.createObjectStore('kv')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
@@ -1164,7 +1210,7 @@ async function startLocal(){try{await idb()}catch(e){startDemo();return}
  setSync();
  COLS.forEach(c=>db.collection(c).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>{o[d.id]={...d.data(),id:d.id}});if(!seeding)S[c]=o;seen.add(c);confirmed.add(c);if(confirmed.size===COLS.length){migrate();migrateRdc()}render(false)},()=>{seen.add(c);confirmed.add(c);render(false)}))}
 (async()=>{
- const C=window.claude;if(!C||typeof C.use!=='function'){startLocal();return}
+ const C=window.claude;if(!C||typeof C.use!=='function'){if(window.indexedDB&&location.protocol!=='file:')startFirebase();else startLocal();return}
  try{db=await C.use('db')}catch(e){db=null}
  if(!db){startLocal();return}
  mode='db';setSync();
